@@ -80,9 +80,15 @@ test('Lobby pubblica, cartella unica, segni manuali, ingresso tardivo e rivincit
     const d = await player(id,'Marco');
     expect(d.state.cards).toHaveLength(1);
     const lateNumbers = d.state.cards[0].flat().filter(Boolean);
-    const premarked = midGame.drawn.filter(number => lateNumbers.includes(number));
-    expect(premarked.length).toBeGreaterThan(0);
-    expect(d.state.marked).toEqual(premarked);
+    const earlierNumber = lateNumbers.find(number => midGame.drawn.includes(number));
+    expect(d.state.marked).toEqual([]);
+    expect(d.state.awards).toEqual({});
+    d.send('mark', { number: earlierNumber, pressed: true, round: 1 });
+    const marked = await d.next('state', s => s.marked.length === 1);
+    expect(marked.marked).toEqual([earlierNumber]);
+    a.send('draw', { index: 76, round: 1 });
+    expect((await d.next('state', s => s.drawn.length === 77)).marked).toEqual([earlierNumber]);
+    expect((await b.next('state', s => s.drawn.length === 77)).marked).toEqual([]);
     a.send('reset');
     const clean = await b.next('state', s => s.round === 2);
     await d.next('state', s => s.round === 2);

@@ -65,7 +65,7 @@ export function mark(room, player, number, pressed) {
   return true;
 }
 
-export function awardPrizes(room, player, number) {
+function awardPrizes(room, player, number) {
   const card = player.cards[0];
   const hits = card.map(row => row.filter(n => player.marked.has(n)).length);
   for (const [i, prize] of prizes.entries()) {

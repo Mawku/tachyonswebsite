@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { awardPrizes, deal, draw, mark, reset } from './game.js';
+import { deal, draw, mark, reset } from './game.js';
 
 export function createLobby(lan) {
   const rooms = new Map();
@@ -109,13 +109,6 @@ export function createLobby(lan) {
       const name = clean(msg.name) || (hosting ? 'Babbo Natale' : 'Giocatore ' + room.players.size);
       player = {name, id: randomUUID(), token: randomUUID()};
       deal(player, !hosting && !room.awards.Tombola);
-      if (player.cards.length && room.drawn.length) {
-        const numbers = new Set(player.cards[0].flat());
-        const earlierNumbers = room.drawn.filter(number => numbers.has(number));
-        player.marked = new Set(earlierNumbers);
-        if (earlierNumbers.length) awardPrizes(room, player, earlierNumbers.at(-1));
-        if (room.awards.Tombola) schedule(room);
-      }
       room.players.set(player.id, player);
     }
     const old = player.ws;
