@@ -7,8 +7,8 @@
   <title>Tombola di Natale</title>
   <link rel="preload" href="./feltro.png" as="image">
   <link rel="preload" as="font" href="./nunito-sans.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=cartella-manuale">
+  <script type="module" src="./app.js?v=cartella-manuale"></script>
 </head>
 <body>
   <div class="page">
@@ -41,7 +41,7 @@
       <section class="panel table" aria-label="Tavolo di gioco">
         <nav aria-label="Viste della sala">
           <button data-view="board" class="selected"><i data-i="grid"></i>Tabellone</button>
-          <button data-view="cards"><i data-i="cards"></i><span>Cartelle</span><b id="numCards">0</b></button>
+          <button data-view="cards"><i data-i="cards"></i><span>Cartella</span></button>
           <button data-view="players"><i data-i="users"></i>Giocatori<b id="numPlayers">0</b></button>
           <button id="expand" title="Espandi tabellone" aria-label="Espandi tabellone"><i data-i="expand"></i></button>
         </nav>

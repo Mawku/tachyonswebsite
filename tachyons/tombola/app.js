@@ -13,7 +13,8 @@ let timer, audio, dialogType, retry = 500;
 let finishEntry;
 const dialog = $('dialog');
 const isHost = () => state && state.host === state.me;
-const done = () => state.awards.Tombola || state.drawn.length === 90;
+const done = () => Boolean(state.awards.Tombola);
+const exhausted = () => state.drawn.length === 90;
 const me = () => state.players.find(p => p.id === state.me);
 const current = () => state?.drawn.at(-1);
 
@@ -41,10 +42,11 @@ function send(type, extra = {}) {
 function enter(id, name) {
   send('join', {id, token:sessionStorage.getItem(session(id)), name});
 }
-function entryForm(id, nextRound = false) {
+function entryForm(id, phase) {
   const hosting = !id;
   modal(hosting ? 'Crea una sala pubblica' : 'Entra nella sala', `
-    ${nextRound ? '<p>Puoi seguire il tabellone subito. Riceverai le cartelle alla prossima partita.</p>' : ''}
+    ${phase === 'playing' ? '<p>Giochi subito con una cartella in cui i numeri già estratti sono segnati.</p>' : ''}
+    ${phase === 'finished' ? '<p>Riceverai la tua cartella all’inizio della rivincita.</p>' : ''}
     <form>
     <label>Il tuo nome<input required maxlength="20" name="player" autocomplete="nickname" value="${escape(localName())}" placeholder="Es. Sofia"></label>
     <p id="joinError" role="alert" hidden></p>
@@ -116,7 +118,7 @@ function renderLobby(rooms) {
           <p>${room.id} <span aria-hidden="true">·</span> ${room.players} ${room.players === 1 ? 'giocatore' : 'giocatori'}</p>
           <span class="room-phase" data-phase="${room.hostOnline && !room.full ? room.phase : 'unavailable'}">${status}</span>
         </div>
-        <button class="join-room" data-join="${room.id}" data-next-round="${room.phase !== 'waiting'}"
+        <button class="join-room" data-join="${room.id}" data-phase="${room.phase}"
           aria-label="Entra nella sala di ${escape(room.host)} (${room.id})" ${!room.hostOnline || room.full ? 'disabled' : ''}>
           Entra ${icon('right')}
         </button>
@@ -130,7 +132,7 @@ function renderLobby(rooms) {
 $('#host').onclick = () => entryForm();
 $('#rooms').onclick = e => {
   const button = e.target.closest('button[data-join]');
-  if (button && !button.disabled) entryForm(button.dataset.join, button.dataset.nextRound === 'true');
+  if (button && !button.disabled) entryForm(button.dataset.join, button.dataset.phase);
 };
 function connect() {
   const socketUrl = new URL('socket', baseUrl);
@@ -183,6 +185,7 @@ function connect() {
     $('#lobbyStatus').hidden = false;
     $('#lobbyStatus').textContent = 'Server non raggiungibile. Riconnessione alla lobby…';
     $('#draw').disabled = true;
+    $$('.ticket button').forEach(button => { button.disabled = true; });
     $('#status').hidden = false;
     if (e.code === 4001) {
       $('#status').textContent = 'Hai aperto la partita in un’altra scheda. Ricarica per riprenderla qui.';
@@ -238,27 +241,38 @@ $('#expand').onclick = () => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !dialog.open && document.body.classList.contains('full')) $('#expand').click();
 });
-function counter(p) {
-  if (state.drawn.length || (!isHost() && state.me !== p.id)) return `<span>${p.count} cartell${p.count === 1 ? 'a' : 'e'}</span>`;
-  return `<div class="counter"><button data-player="${p.id}" data-count="${p.count-1}" aria-label="Rimuovi cartella" ${p.count<=1?'disabled':''}>${icon('minus')}</button>
-    ${p.count}<button data-player="${p.id}" data-count="${p.count+1}" aria-label="Aggiungi cartella" ${p.count>=6?'disabled':''}>${icon('plus')}</button></div>`;
-}
-$('.content').onclick = e => {
-  const button = e.target.closest('[data-count]');
-  if (button) send('cards',{id:button.dataset.player, count:Number(button.dataset.count)});
+$('#cards').onclick = e => {
+  const button = e.target.closest('button[data-number]');
+  if (!button || button.disabled) return;
+  send('mark', {
+    number: Number(button.dataset.number),
+    pressed: button.getAttribute('aria-pressed') === 'false',
+    round: state.round
+  });
 };
-function renderLists(marked) {
-  $('#cards').innerHTML = isHost() ? '' : `<div class="line"><h3>Le mie cartelle</h3>${counter(me())}</div>` +
-    (state.cards.length ? state.cards.map((rows,i) => `<article>
-    <div class="line">Cartella ${i+1}<span>${rows.flat().filter(n => marked.has(n)).length} / 15</span></div>
-    <div class="ticket">${rows.flat().map(n => n ? `<b class="${marked.has(n)?'hit':''} ${current()===n?'last':''}">${n}</b>` : '<i></i>').join('')}</div>
-    </article>`).join('') : '<p>Partita già iniziata. Riceverai le tue cartelle alla prossima partita.</p>');
-  $('#players').innerHTML = `<div class="line"><h3>Giocatori</h3>Cartelle</div>` +
+function renderLists(drawn) {
+  const card = state.cards[0];
+  const marked = new Set(state.marked);
+  const focused = document.activeElement?.dataset.number;
+  const tiles = card?.flat().map(number => {
+    if (number === null) return '<i aria-hidden="true"></i>';
+    const pressed = marked.has(number);
+    const available = drawn.has(number);
+    const style = pressed ? 'hit' : available ? 'available' : '';
+    return `<button type="button" class="${style}" data-number="${number}" aria-pressed="${pressed}"
+      ${available && !done() ? '' : 'disabled'}>${number}</button>`;
+  }).join('');
+  $('#cards').innerHTML = isHost() ? '' : card ? `<article>
+    <div class="line"><h3>La mia cartella</h3><span aria-live="polite">${marked.size} / 15</span></div>
+    <div class="ticket" aria-label="Numeri della tua cartella">${tiles}</div>
+    <p>Tocca i numeri estratti per segnarli. Tocca di nuovo per togliere il segno.</p>
+    </article>` : '<p>Partita conclusa. Riceverai una cartella alla prossima partita.</p>';
+  if (focused) $(`.ticket button[data-number="${focused}"]:enabled`)?.focus({preventScroll:true});
+  $('#players').innerHTML = `<div class="line"><h3>Giocatori</h3></div>` +
     state.players.map(p => `<div class="line person">
     <span><span class="dot ${p.online?'':'offline'}" title="${p.online?'Online':'Disconnesso'}"></span>
     ${escape(p.name)} ${p.id === state.me?'(tu)':''} ${p.id === state.host?'<small>Conduce</small>':''}</span>
-    ${p.id === state.host ? '' : counter(p)}</div>`).join('') +
-    (!state.drawn.length && isHost() ? '<p>Puoi assegnare da 1 a 6 cartelle per giocatore prima di estrarre il primo numero.</p>' : '');
+    ${p.id === state.host ? '' : `<span>${p.count ? '1 cartella' : 'Spettatore'}</span>`}</div>`).join('');
 }
 function winningNames(key) {
   const awards = state.awards[key] || [];
@@ -274,11 +288,12 @@ function renderResult() {
   $('#prizes').innerHTML = prizes.map((key,i) => `
     <button data-prize="${key}" class="${state.awards[key]?'won':''}">${felt(i+3)}
     <span>${key}<small>${escape(winningNames(key)) || 'In palio'}</small></span></button>`).join('');
-  $('#draw').disabled = !isHost();
-  $('#draw').innerHTML = !isHost() ? (done() ? 'Partita conclusa' : 'Estrae chi conduce') :
-    done() ? icon('reset')+'Nuova partita' : state.auto ? icon('pause')+'Pausa' : icon('shuffle')+'Estrai numero';
+  $('#draw').disabled = !isHost() || (exhausted() && !done());
+  $('#draw').innerHTML = done() ? (isHost() ? icon('reset')+'Nuova partita' : 'Partita conclusa') :
+    exhausted() ? 'Segnate gli ultimi numeri' : !isHost() ? 'Estrae chi conduce' :
+    state.auto ? icon('pause')+'Pausa' : icon('shuffle')+'Estrai numero';
   $('#auto').setAttribute('aria-checked', state.auto);
-  $('#auto').disabled = $('#speed select').disabled = !isHost() || !!done();
+  $('#auto').disabled = $('#speed select').disabled = !isHost() || done() || exhausted();
   $('#speed select').value = state.interval;
 }
 function update(next) {
@@ -292,7 +307,6 @@ function update(next) {
   const marked = new Set(state.drawn);
   $('#code').textContent = roomId;
   $('#numPlayers').textContent = state.players.length - 1;
-  $('#numCards').textContent = state.cards.length;
   $('[data-view="cards"]').hidden = isHost();
   $('#username').textContent = me().name;
   $('#role').textContent = isHost() ? 'Conduci tu' : state.cards.length ? 'Giocatore' : 'Spettatore';
@@ -309,14 +323,17 @@ function update(next) {
     if (old) notify('Nuova partita! Cartelle distribuite.');
     return;
   }
+  const wins = prizes.filter(key => state.awards[key] && !old.awards[key]);
+  if (wins.length) {
+    chime(true);
+    if (wins.includes('Tombola')) showPrize('Tombola');
+    else notify(wins.map(key => key + '! ' + winningNames(key)).join(' · '));
+  }
   if (current() && current() !== old.drawn.at(-1)) {
-    const wins = prizes.filter(key => state.awards[key] && !old.awards[key]);
-    chime(wins.length);
+    chime(false);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       $('#bauble').animate([{transform:'scale(.83) rotate(-8deg)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:420});
-    if (state.awards.Tombola) showPrize('Tombola');
-    else if (done()) notify('Partita conclusa. Tutti i numeri sono stati estratti.');
-    else if (wins.length) notify(wins.map(k => k + '! ' + winningNames(k)).join(' · '));
+    if (exhausted()) notify('Tutti i numeri sono usciti. Puoi ancora completare la cartella.');
   }
 }
 $('#draw').onclick = () => {
@@ -332,7 +349,7 @@ function showPrize(key) {
   const rule = i === 4 ? 'Completa tutti i 15 numeri di una cartella.' : 'Completa ' + (i+2) + ' numeri sulla stessa riga.';
   modal(key + (items ? '!' : ''), `
     ${felt(i+3, "present")}
-    ${items ? items.map(a => `<p><b>${escape(state.players.find(p=>p.id === a.id)?.name || a.name)}</b> · Cartella ${a.card} · Numero ${a.number}</p>`).join('') : '<p>Premio in palio. '+rule+'</p>'}
+    ${items ? items.map(a => `<p><b>${escape(state.players.find(p=>p.id === a.id)?.name || a.name)}</b> · Numero ${a.number}</p>`).join('') : '<p>Premio in palio. '+rule+'</p>'}
     ${i===4 && done() && isHost()?'<button class="red" id="again">Nuova partita</button>':''}`);
   if ($('#again')) $('#again').onclick = confirmReset;
 }
@@ -402,16 +419,16 @@ $('#backToLobby').onclick = () => {
   modal(hosting ? 'Chiudi la sala' : 'Esci dalla sala',
     hosting
       ? '<p>La partita terminerà e tutti torneranno alla lobby.</p><button class="red" id="exit">Chiudi sala</button>'
-      : '<p>Le tue cartelle verranno rimosse dalla partita.</p><button class="red" id="exit">Torna alla lobby</button>');
+      : '<p>Uscirai dalla partita e perderai la tua cartella.</p><button class="red" id="exit">Torna alla lobby</button>');
   $('#exit').onclick = () => send('leave');
 };
 $('#profile').onclick = $('#settings').onclick = settings;
 $('#help').onclick = () => modal('Come si gioca', `
   <p>Entra in una sala dalla lobby oppure usa il link condiviso da <b>Invita</b>.</p>
-  <p>In <b>Cartelle</b> puoi scegliere da 1 a 6 cartelle prima della prima estrazione. Chi conduce può assegnarle anche da Giocatori.</p>
-  <p>Chi conduce usa il tabellone per estrarre a mano o automaticamente. I numeri usciti vengono segnati sulle cartelle dei giocatori.</p>
+  <p>Ogni giocatore riceve una sola cartella. Tocca i numeri già estratti per segnarli e tocca di nuovo per togliere un segno.</p>
+  <p>Chi conduce usa il tabellone per estrarre a mano o automaticamente.</p>
   <p>Due, tre, quattro o cinque numeri sulla stessa riga valgono ambo, terno, quaterna e cinquina. Una cartella completa fa <b>tombola</b> e chiude la partita!</p>
-  <p>Ogni premio va a chi lo raggiunge per primo, anche a pari merito. Chi arriva a partita iniziata partecipa dalla prossima.</p>`);
+  <p>Ogni premio va a chi completa per primo i segni richiesti. Se entri a partita iniziata, i numeri già estratti vengono segnati sulla tua cartella.</p>`);
 $('#board').innerHTML = Array.from({length:90}, (_,i) => '<b>'+(i+1)+'</b>').join('');
 renderSound();
 view('board');

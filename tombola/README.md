@@ -27,11 +27,11 @@ Il Worker serve [tachyons.eu/tombola](https://tachyons.eu/tombola) e la connessi
 
 ## Partita
 
-- Chi crea la sala conduce le estrazioni dal tabellone e ha zero cartelle. Ogni giocatore ha due cartelle iniziali. Da **Cartelle** può sceglierne da una a sei. Chi conduce può assegnarle dalla sezione **Giocatori**.
-- La prima estrazione blocca le cartelle. Chi si unisce dopo segue la partita come spettatore fino alla successiva.
-- Il server estrae senza ripetizioni, segna le cartelle e assegna automaticamente ciascun premio una sola volta, includendo i pari merito. Ogni riga può concorrere a più premi. Seleziona un regalo per i dettagli e **Precedenti** per la cronologia.
+- Chi crea la sala conduce le estrazioni dal tabellone. Ogni giocatore riceve una sola cartella.
+- Chi si unisce durante la partita riceve subito una cartella con i numeri già usciti segnati. Se la tombola è stata assegnata, riceve la cartella alla prossima partita.
+- I giocatori toccano i numeri estratti per segnarli e possono toccarli di nuovo per togliere il segno. Il server estrae senza ripetizioni e assegna ogni premio disponibile al primo giocatore che ha i segni richiesti. Seleziona un regalo per i dettagli e **Precedenti** per la cronologia.
 - La tombola termina le estrazioni. **Nuova partita** conserva i giocatori e distribuisce nuove cartelle.
-- Ricaricando la stessa scheda si recupera la sessione. In caso di disconnessione del giocatore le cartelle restano in gioco. **Torna alla lobby** rimuove le cartelle del giocatore. Se esce chi conduce, la sala si chiude per tutti. In caso di disconnessione dell'host, le estrazioni automatiche si fermano e la sala rimane aperta per 30 secondi per permettere il rientro.
+- Ricaricando la stessa scheda si recuperano la cartella e i segni. **Torna alla lobby** rimuove la cartella del giocatore. Se esce chi conduce, la sala si chiude per tutti. In caso di disconnessione dell'host, le estrazioni automatiche si fermano e la sala rimane aperta per 30 secondi per permettere il rientro.
 - Le sale sono in memoria e scompaiono al riavvio del server. Per l'uso via Internet occorre un servizio con HTTPS e supporto WebSocket.
 
 ## Verifica

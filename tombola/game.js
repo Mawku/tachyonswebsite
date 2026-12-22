@@ -29,8 +29,9 @@ export function makeCard() {
   return rows;
 }
 
-export function deal(player) {
-  player.cards = Array.from({ length: player.count }, makeCard);
+export function deal(player, eligible) {
+  player.cards = eligible ? [makeCard()] : [];
+  player.marked = new Set();
 }
 
 export function reset(room) {
@@ -38,27 +39,39 @@ export function reset(room) {
   room.awards = {};
   room.auto = false;
   room.round++;
-  for (const p of room.players.values()) deal(p);
+  for (const player of room.players.values()) deal(player, player.id !== room.host);
 }
 
 export function draw(room) {
   if (room.awards.Tombola || room.drawn.length >= 90) return;
-  const marked = new Set(room.drawn);
-  const remaining = Array.from({ length: 90 }, (_, i) => i + 1).filter(n => !marked.has(n));
-  const number = remaining[randomInt(remaining.length)];
-  room.drawn.push(number);
-  marked.add(number);
-  const wins = {};
-  for (const p of room.players.values()) {
-    p.cards.forEach((card, index) => {
-      const hits = card.map(row => row.filter(n => marked.has(n)).length);
-      for (const [i, prize] of prizes.entries()) {
-        if (room.awards[prize]) continue;
-        const won = i === 4 ? hits.every(h => h === 5) : hits.includes(i + 2);
-        if (won) (wins[prize] ??= []).push({ id: p.id, name: p.name, card: index + 1, number });
-      }
-    });
+  const drawn = new Set(room.drawn);
+  const remaining = Array.from({ length: 90 }, (_, i) => i + 1).filter(n => !drawn.has(n));
+  room.drawn.push(remaining[randomInt(remaining.length)]);
+  if (room.drawn.length === 90) room.auto = false;
+}
+
+export function mark(room, player, number, pressed) {
+  const card = player.cards[0];
+  if (room.awards.Tombola || !card || typeof pressed !== 'boolean') return false;
+  if (!room.drawn.includes(number) || !card.some(row => row.includes(number))) return false;
+  if (player.marked.has(number) === pressed) return false;
+  if (!pressed) {
+    player.marked.delete(number);
+    return true;
   }
-  Object.assign(room.awards, wins);
-  if (wins.Tombola || room.drawn.length === 90) room.auto = false;
+
+  player.marked.add(number);
+  awardPrizes(room, player, number);
+  return true;
+}
+
+export function awardPrizes(room, player, number) {
+  const card = player.cards[0];
+  const hits = card.map(row => row.filter(n => player.marked.has(n)).length);
+  for (const [i, prize] of prizes.entries()) {
+    if (room.awards[prize]) continue;
+    const won = prize === 'Tombola' ? hits.every(h => h === 5) : hits.some(h => h >= i + 2);
+    if (won) room.awards[prize] = [{ id: player.id, name: player.name, number }];
+  }
+  if (room.awards.Tombola) room.auto = false;
 }

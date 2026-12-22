@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { makeCard, draw, reset, prizes } from './game.js';
+import { makeCard, draw, mark, reset, prizes } from './game.js';
 
 test('ogni cartella contiene 15 numeri distinti, cinque per riga, ordinati per decina', () => {
   for (let i=0; i<500; i++) {
@@ -21,27 +21,34 @@ test('ogni cartella contiene 15 numeri distinti, cinque per riga, ordinati per d
     }
   }
 });
-test('tutti i premi, pari merito, stop e rivincita', () => {
-  const players = new Map([1,2].map(id=>[id,{id,count:1,name:String(id)}]));
+test('solo i segni manuali validi assegnano premi e la rivincita cancella i segni', () => {
+  const players = new Map([1, 2].map(id => [id, { id, name: String(id) }]));
   const room = {players, round:0};
   reset(room);
-  players.get(2).cards = players.get(1).cards;
+  const player = players.get(1);
+  const numbers = player.cards[0].flat().filter(Boolean);
+  expect(mark(room, player, numbers[0], true)).toBe(false);
   room.auto = true;
-  for (let i=0; i<100; i++) draw(room);
-  expect(Object.keys(room.awards)).toEqual(prizes);
+  for (let i = 0; i < 100; i++) draw(room);
   expect(room.auto).toBe(false);
-  expect(new Set(room.drawn).size).toBe(room.drawn.length);
-  for (const [i,key] of prizes.entries()) {
-    const winners = room.awards[key];
-    expect(winners.map(w => w.id)).toEqual([1,2]);
-    const n = room.drawn.indexOf(winners[0].number);
-    const hits = len => players.get(1).cards[0].map(row => row.filter(x=>room.drawn.slice(0,len).includes(x)).length);
-    const score = len => i===4 ? Math.min(...hits(len)) : Math.max(...hits(len));
-    expect(score(n)).toBeLessThan(Math.min(5,i+2));
-    expect(score(n+1)).toBe(Math.min(5,i+2));
+  expect(new Set(room.drawn).size).toBe(90);
+  expect(room.awards).toEqual({});
+  expect(player.marked.size).toBe(0);
+  expect(mark(room, player, room.drawn.find(n => !numbers.includes(n)), true)).toBe(false);
+  expect(mark(room, player, numbers[0], true)).toBe(true);
+  expect(mark(room, player, numbers[0], true)).toBe(false);
+  expect(mark(room, player, numbers[0], false)).toBe(true);
+  expect(player.marked.size).toBe(0);
+  for (const number of numbers) expect(mark(room, player, number, true)).toBe(true);
+  expect(Object.keys(room.awards)).toEqual(prizes);
+  for (const [i, key] of prizes.entries()) {
+    expect(room.awards[key]).toEqual([{ id: player.id, name: player.name, number: numbers[i === 4 ? 14 : i + 1] }]);
   }
+  expect(mark(room, player, numbers[0], false)).toBe(false);
   reset(room);
   expect(room.round).toBe(2);
   expect(room.drawn).toHaveLength(0);
   expect(room.awards).toEqual({});
+  expect(player.marked.size).toBe(0);
+  expect(player.cards).toHaveLength(1);
 });

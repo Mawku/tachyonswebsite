@@ -29,7 +29,7 @@ async function player(id, name, token) {
   const client = await connect();
   return client.enter('join', { id, name, token });
 }
-test('Lobby pubblica, host senza cartelle, permessi, rientro, timer e tombola', async () => {
+test('Lobby pubblica, cartella unica, segni manuali, ingresso tardivo e rivincita', async () => {
   url = process.env.TEST_TOMBOLA_SOCKET;
   let server;
   if (!url) {
@@ -56,40 +56,60 @@ test('Lobby pubblica, host senza cartelle, permessi, rientro, timer e tombola', 
     expect(listing.rooms[0].id).toBe(id);
     expect(b.state.players).toHaveLength(2);
     expect(b.state.players[0].cards).toBeUndefined();
-    expect(b.state.cards).toHaveLength(2);
+    expect(b.state.cards).toHaveLength(1);
+    expect(b.state.marked).toEqual([]);
     b.send('draw',{index:0,round:1});
     await b.next('error');
     b.send('cards',{id:a.state.me,count:5});
     await b.next('error');
-    a.send('cards',{id:a.state.me,count:5});
-    await a.next('error');
     a.send('cards',{id:b.state.me,count:3});
-    const newCards = (await b.next('state',s=>s.cards.length===3)).cards;
-    b.ws.close();
-    const c = await player(id,'',b.joined.token);
-    expect(c.state.cards).toEqual(newCards);
-    expect(c.state.me).toBe(b.state.me);
+    await a.next('error');
     a.send('interval',{seconds:3});
     a.send('auto',{enabled:true});
-    const first = await c.next('state',s=>s.drawn.length===1);
+    const first = await b.next('state',s=>s.drawn.length===1);
     await lobby.next('lobby', msg => msg.rooms[0]?.phase === 'playing');
     a.send('auto',{enabled:false});
     expect((await a.next('state',s=>!s.auto && s.drawn.length===1)).drawn).toEqual(first.drawn);
-    c.send('cards',{id:c.state.me,count:4});
-    await c.next('error');
-    const d = await player(id,'Marco');
-    expect(d.state.cards.length).toBe(0);
-    for (let i=1;i<90;i++) {
-      a.send('draw',{index:i,round:1});
-      const result = await c.next('state',s=>s.drawn.length===i+1);
-      if (result.awards.Tombola) break;
+    let midGame;
+    for (let i = 1; i < 76; i++) {
+      a.send('draw', { index: i, round: 1 });
+      midGame = await b.next('state', s => s.drawn.length === i + 1);
     }
-    const last = await a.next('state',s=>s.awards.Tombola);
+    expect(midGame.marked).toEqual([]);
+    expect(midGame.awards).toEqual({});
+    const d = await player(id,'Marco');
+    expect(d.state.cards).toHaveLength(1);
+    const lateNumbers = d.state.cards[0].flat().filter(Boolean);
+    const premarked = midGame.drawn.filter(number => lateNumbers.includes(number));
+    expect(premarked.length).toBeGreaterThan(0);
+    expect(d.state.marked).toEqual(premarked);
+    a.send('reset');
+    const clean = await b.next('state', s => s.round === 2);
+    await d.next('state', s => s.round === 2);
+    expect(clean.marked).toEqual([]);
+    for (let i = 0; i < 90; i++) {
+      a.send('draw', { index: i, round: 2 });
+      const state = await b.next('state', s => s.drawn.length === i + 1 && s.round === 2);
+      expect(state.marked).toEqual([]);
+      expect(state.awards).toEqual({});
+    }
+    expect((await d.next('state', s => s.round === 2 && s.drawn.length === 90)).marked).toEqual([]);
+    const numbers = clean.cards[0].flat().filter(Boolean);
+    b.send('mark', { number: numbers[0], pressed: true, round: 2 });
+    await b.next('state', s => s.marked.length === 1);
+    b.ws.close();
+    const c = await player(id, '', b.joined.token);
+    expect(c.state.cards).toEqual(clean.cards);
+    expect(c.state.me).toBe(b.state.me);
+    expect(c.state.marked).toEqual([numbers[0]]);
+    for (const number of numbers.slice(1)) c.send('mark', { number, pressed: true, round: 2 });
+    const last = await a.next('state', s => s.awards.Tombola);
+    expect(last.awards.Tombola[0].id).toBe(c.state.me);
     expect(last.drawn).toEqual((await d.next('state',s=>s.awards.Tombola)).drawn);
     await lobby.next('lobby', msg => msg.rooms[0]?.phase === 'finished');
     a.send('reset');
-    expect((await d.next('state',s=>s.round===2)).cards).toHaveLength(2);
-    expect((await a.next('state', s => s.round === 2)).cards).toEqual([]);
+    expect((await d.next('state',s=>s.round===3)).cards).toHaveLength(1);
+    expect((await a.next('state', s => s.round === 3)).cards).toEqual([]);
     await lobby.next('lobby', msg => msg.rooms[0]?.phase === 'waiting' && msg.rooms[0]?.players === 2);
     a.ws.close();
     await lobby.next('lobby', msg => msg.rooms[0]?.hostOnline === false);
