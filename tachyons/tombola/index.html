@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#062a21">
+  <title>Tombola di Natale</title>
+  <link rel="preload" href="./feltro.png" as="image">
+  <link rel="preload" as="font" href="./nunito-sans.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1><i data-felt="0"></i>Tombola <em>di Natale</em></h1>
+      <div class="tools" id="gameTools" hidden>
+        <button id="room" title="Copia codice sala"><span class="dot"></span>Sala <strong id="code">·····</strong><i data-i="copy"></i></button>
+        <button id="invite" class="gold"><i data-i="addUser"></i>Invita</button>
+        <button id="sound" class="circle" aria-label="Disattiva suoni"><i data-i="sound"></i></button>
+        <button id="settings" class="circle" title="Impostazioni" aria-label="Impostazioni"><i data-i="settings"></i></button>
+      </div>
+    </header>
+    <main id="lobby">
+      <section class="panel lobby-intro" aria-labelledby="lobbyTitle">
+        <i data-felt="7"></i>
+        <h2 id="lobbyTitle">Gioca a tombola</h2>
+        <p>Crea una sala pubblica per condurre le estrazioni, oppure unisciti a una partita per giocare con le tue cartelle.</p>
+        <button id="host" class="gold"><i data-i="plus"></i>Crea una sala</button>
+      </section>
+      <section class="panel lobby-sessions" aria-labelledby="roomsTitle">
+        <div class="lobby-heading">
+          <h2 id="roomsTitle"><i data-i="users"></i>Sale pubbliche</h2>
+          <span id="roomsCount"></span>
+        </div>
+        <p id="lobbyStatus" role="status">Connessione alla lobby…</p>
+        <ul id="rooms" aria-label="Elenco delle sale pubbliche"></ul>
+      </section>
+    </main>
+    <main id="game" tabindex="-1" hidden>
+      <section class="panel table" aria-label="Tavolo di gioco">
+        <nav aria-label="Viste della sala">
+          <button data-view="board" class="selected"><i data-i="grid"></i>Tabellone</button>
+          <button data-view="cards"><i data-i="cards"></i><span>Cartelle</span><b id="numCards">0</b></button>
+          <button data-view="players"><i data-i="users"></i>Giocatori<b id="numPlayers">0</b></button>
+          <button id="expand" title="Espandi tabellone" aria-label="Espandi tabellone"><i data-i="expand"></i></button>
+        </nav>
+        <div class="content">
+          <div id="board" aria-label="Numeri da 1 a 90"></div>
+          <div id="cards" class="list" hidden></div>
+          <div id="players" class="list" hidden></div>
+        </div>
+      </section>
+      <section class="panel draw" aria-label="Estrazione">
+        <div class="result">
+          <h2>Ultimo estratto</h2>
+          <div class="sky">
+            <div class="stars" aria-hidden="true">✦<span>✦</span><b>✧</b></div>
+            <div id="bauble"><i data-felt="1"></i><strong aria-live="polite" id="number">?</strong></div>
+            <div class="stars" aria-hidden="true">✦<span>✦</span><b>✧</b></div>
+          </div>
+          <div id="progress"><strong>0</strong> / 90 estratti</div>
+        </div>
+        <div class="previous">
+          <button id="history" title="Cronologia delle estrazioni"><i data-i="history"></i>Precedenti<i data-i="right"></i></button>
+          <div id="recent"></div>
+        </div>
+        <div class="controls">
+          <button class="red" id="draw" disabled><i data-i="shuffle"></i>Estrai numero</button>
+          <div class="auto">
+            <button role="switch" aria-checked="false" id="auto"><span class="switch"></span>Automatica</button>
+            <label id="speed"><select aria-label="Intervallo estrazione automatica"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="8">8 s</option><option value="10">10 s</option><option value="15">15 s</option></select><i data-i="down"></i></label>
+          </div>
+        </div>
+      </section>
+      <section class="panel prizes" aria-label="Premi" id="prizes"></section>
+    </main>
+    <footer id="gameFooter" hidden>
+      <button id="profile"><i data-i="user"></i><span id="username">Connessione…</span><small id="role"></small></button>
+      <button id="help"><i data-i="help"></i>Come si gioca</button>
+      <button id="reset"><i data-i="reset"></i>Nuova partita</button>
+      <button id="backToLobby">Torna alla lobby</button>
+    </footer>
+  </div>
+  <dialog aria-labelledby="modalTitle">
+    <div class="modal">
+      <button class="close" title="Chiudi" aria-label="Chiudi"><i data-i="x"></i></button>
+      <h2 id="modalTitle"></h2>
+      <div id="details"></div>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="status" role="status" hidden></div>
+</body>
+</html>

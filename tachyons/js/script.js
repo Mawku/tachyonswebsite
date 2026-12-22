@@ -23,6 +23,7 @@ function updateHeader(){header.classList.toggle('is-fixed',scrollY>80);}
 addEventListener('scroll',updateHeader,{passive:true});updateHeader();
 document.getElementById('dismiss-announcement').addEventListener('click',()=>{document.getElementById('announcement').hidden=true;document.documentElement.style.setProperty('--announcement','0px');});
 const pages=[
+ {title:'Tombola di Natale',description:'Crea una sala e gioca a tombola con i tuoi amici.',url:'tombola/',keywords:'tombola natale gioco game multiplayer sala cartelle numeri'},
  {title:'Tachyons Custom Software',description:'Explore and download software from Tachyons.',url:'software.html',keywords:'software camera canon eos shutter count liveview live view download windows photo photography webcam video'},
  {title:'Work with us',description:'Explore roles in electrical engineering, social media, embedded software and CAD.',url:'work-with-us.html',keywords:'work join collaborate collaboration opportunities careers jobs positions junior electrical engineer social media specialist embedded software python cad rapid prototyping fusion kicad robotics design lavora con noi collaborazioni candidature'},
  {title:'RoboCup Robot',description:'The new Tachyons robot: image gallery and dated project updates.',url:'robocup.html',keywords:'robot robocup robotics project gallery photos news updates build engineering'},
