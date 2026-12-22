@@ -1,0 +1,10 @@
+{
+  "name": "tombola-di-natale",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.js",
+    "dev": "bun --watch server.js",
+    "test": "bun test"
+  }
+}

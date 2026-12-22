@@ -1,0 +1,23 @@
+name = "tachyons-tombola"
+main = "./worker.js"
+compatibility_date = "2026-05-06"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "tachyons.eu/tombola*"
+zone_name = "tachyons.eu"
+
+[assets]
+directory = "../tachyons/tombola"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "TombolaLobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TombolaLobby"]

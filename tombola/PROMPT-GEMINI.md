@@ -1,0 +1,7 @@
+# Icone natalizie in feltro per Gemini
+
+Allega come riferimento [il foglio originale delle icone](../tachyons/tombola/feltro.png) e sostituisci il testo tra parentesi quadre con il soggetto desiderato.
+
+> Crea una singola icona di [soggetto] per una tombola natalizia. Segui fedelmente i materiali, le proporzioni e la luce delle miniature nella foto allegata. L’oggetto deve sembrare un piccolo addobbo artigianale in lana cardata e feltro agugliato, con volume morbido, bordi arrotondati, fibre sottili visibili, leggere irregolarità fatte a mano e piccoli dettagli cuciti. Per eventuali fiocchi usa lana intrecciata con le maglie ben distinte. Scegli i colori dalla foto, soprattutto rosso rubino, verde abete, avorio caldo e giallo miele. Luce diffusa in alto a sinistra, ombre morbide sull’oggetto, finitura opaca e un lieve alone di fibre sul bordo. Inquadratura frontale appena dall’alto, silhouette chiara e leggibile anche a 48 pixel, soggetto intero centrato con margine libero del 10% su tutti i lati. Formato quadrato 1024 × 1024, PNG con sfondo trasparente. Nessuna scritta, nessun numero, nessuna firma, nessuna cornice, nessuna ombra proiettata sullo sfondo. Evita plastica lucida e riflessi a specchio.
+
+Per una serie coordinata ripeti il prompt con lo stesso riferimento. Puoi provare un sacchetto rosso con cordoncino dorato, una stella imbottita con cuciture avorio o un guanto verde con bordo in lana bianca.
