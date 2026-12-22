@@ -45,7 +45,7 @@ function enter(id, name) {
 function entryForm(id, phase) {
   const hosting = !id;
   modal(hosting ? 'Crea una sala pubblica' : 'Entra nella sala', `
-    ${phase === 'playing' ? '<p>Giochi subito con una cartella in cui i numeri già estratti sono segnati.</p>' : ''}
+    ${phase === 'playing' ? '<p>Entri subito con una cartella senza segni. Apri <b>Precedenti</b> per controllare i numeri già usciti.</p>' : ''}
     ${phase === 'finished' ? '<p>Riceverai la tua cartella all’inizio della rivincita.</p>' : ''}
     <form>
     <label>Il tuo nome<input required maxlength="20" name="player" autocomplete="nickname" value="${escape(localName())}" placeholder="Es. Sofia"></label>
@@ -244,30 +244,42 @@ document.addEventListener('keydown', e => {
 $('#cards').onclick = e => {
   const button = e.target.closest('button[data-number]');
   if (!button || button.disabled) return;
+  const number = Number(button.dataset.number);
+  if (!state.drawn.includes(number)) return notify(`Il ${number} non è ancora uscito.`);
   send('mark', {
-    number: Number(button.dataset.number),
+    number,
     pressed: button.getAttribute('aria-pressed') === 'false',
     round: state.round
   });
 };
-function renderLists(drawn) {
+function renderCard() {
   const card = state.cards[0];
-  const marked = new Set(state.marked);
-  const focused = document.activeElement?.dataset.number;
-  const tiles = card?.flat().map(number => {
+  if (!card) {
+    $('#cards').innerHTML = isHost() ? '' : '<p>Partita conclusa. Riceverai una cartella alla prossima partita.</p>';
+    return;
+  }
+  const tiles = card.flat().map(number => {
     if (number === null) return '<i aria-hidden="true"></i>';
-    const pressed = marked.has(number);
-    const available = drawn.has(number);
-    const style = pressed ? 'hit' : available ? 'available' : '';
-    return `<button type="button" class="${style}" data-number="${number}" aria-pressed="${pressed}"
-      ${available && !done() ? '' : 'disabled'}>${number}</button>`;
+    return `<button type="button" data-number="${number}" aria-pressed="false">${number}</button>`;
   }).join('');
-  $('#cards').innerHTML = isHost() ? '' : card ? `<article>
-    <div class="line"><h3>La mia cartella</h3><span aria-live="polite">${marked.size} / 15</span></div>
+  $('#cards').innerHTML = `<article>
+    <div class="line"><h3>La mia cartella</h3><span id="markCount" aria-live="polite"></span></div>
     <div class="ticket" aria-label="Numeri della tua cartella">${tiles}</div>
     <p>Tocca i numeri estratti per segnarli. Tocca di nuovo per togliere il segno.</p>
-    </article>` : '<p>Partita conclusa. Riceverai una cartella alla prossima partita.</p>';
-  if (focused) $(`.ticket button[data-number="${focused}"]:enabled`)?.focus({preventScroll:true});
+    </article>`;
+}
+function updateMarks() {
+  if (!state.cards.length) return;
+  const marked = new Set(state.marked);
+  $('#markCount').textContent = `${marked.size} / 15`;
+  for (const button of $$('.ticket button')) {
+    const pressed = marked.has(Number(button.dataset.number));
+    button.classList.toggle('hit', pressed);
+    button.setAttribute('aria-pressed', String(pressed));
+    button.disabled = done();
+  }
+}
+function renderPlayers() {
   $('#players').innerHTML = `<div class="line"><h3>Giocatori</h3></div>` +
     state.players.map(p => `<div class="line person">
     <span><span class="dot ${p.online?'':'offline'}" title="${p.online?'Online':'Disconnesso'}"></span>
@@ -304,7 +316,7 @@ function update(next) {
     view(isHost() ? 'board' : 'cards');
     $('#game').focus();
   }
-  const marked = new Set(state.drawn);
+  const drawn = new Set(state.drawn);
   $('#code').textContent = roomId;
   $('#numPlayers').textContent = state.players.length - 1;
   $('[data-view="cards"]').hidden = isHost();
@@ -312,11 +324,13 @@ function update(next) {
   $('#role').textContent = isHost() ? 'Conduci tu' : state.cards.length ? 'Giocatore' : 'Spettatore';
   $('#reset').hidden = !isHost();
   $$('#board b').forEach((tile, i) => {
-    tile.classList.toggle('hit',marked.has(i+1));
+    tile.classList.toggle('hit',drawn.has(i+1));
     tile.classList.toggle('last',current() === i+1);
-    tile.setAttribute('aria-label', (i+1) + (marked.has(i+1)?' estratto':''));
+    tile.setAttribute('aria-label', (i+1) + (drawn.has(i+1)?' estratto':''));
   });
-  renderLists(marked);
+  if (!old || old.round !== state.round || old.me !== state.me) renderCard();
+  updateMarks();
+  renderPlayers();
   renderResult();
   if (dialog.open && dialogType === 'history') showHistory();
   if (!old || old.round !== state.round) {
@@ -428,7 +442,7 @@ $('#help').onclick = () => modal('Come si gioca', `
   <p>Ogni giocatore riceve una sola cartella. Tocca i numeri già estratti per segnarli e tocca di nuovo per togliere un segno.</p>
   <p>Chi conduce usa il tabellone per estrarre a mano o automaticamente.</p>
   <p>Due, tre, quattro o cinque numeri sulla stessa riga valgono ambo, terno, quaterna e cinquina. Una cartella completa fa <b>tombola</b> e chiude la partita!</p>
-  <p>Ogni premio va a chi completa per primo i segni richiesti. Se entri a partita iniziata, i numeri già estratti vengono segnati sulla tua cartella.</p>`);
+  <p>Ogni premio va a chi completa per primo i segni richiesti. Se entri a partita iniziata, apri <b>Precedenti</b> e segna a mano i numeri già usciti.</p>`);
 $('#board').innerHTML = Array.from({length:90}, (_,i) => '<b>'+(i+1)+'</b>').join('');
 renderSound();
 view('board');
